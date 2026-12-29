@@ -80,7 +80,7 @@ save_state :: proc(s: ^State, temp_allocator := context.temp_allocator) {
 		opts := json.Marshal_Options {
 			pretty = true
 		}
-		json.marshal_to_writer(w, s, &opts)
+		json.marshal_to_writer(w, s, opts)
 	}
 
 	save_count += 1

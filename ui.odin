@@ -15,6 +15,10 @@ ui_run :: proc(s: ^State) {
 	font := #load(`./font/IBMPlexMono-Regular.ttf`)
 	im.init_renderer_memory_font("launcher", font);
 	defer im.destroy_renderer();
+
+	for im.next_frame() {
+		if !ui_render_frame(s) { break }
+	}
 }
 
 ui_render_frame :: proc(s: ^State) -> bool {
