@@ -55,7 +55,7 @@ render_project_picker :: proc(s: ^State) {
 		case is_navigate_to_list_item_pressed():
 			project_fullpath, ok := slice.get(filtered_projects[:], selected_project.idx)
 			if ok {
-				move_to_folder(s, project_fullpath)
+				move_to_project(s, project_fullpath)
 			}
 			handled = true
 		}

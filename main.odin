@@ -343,6 +343,7 @@ open_terminal_in_folder :: proc(s: ^State, folder: string) {
 	if project_idx(s, folder) == -1 {
 		add_project(s, folder)
 	}
+	mark_folder_access_time(s, folder)
 
 	desc := os.Process_Desc{
 		command=[]string{"alacritty", "--working-directory", folder},
@@ -374,7 +375,10 @@ toggle_project :: proc(s: ^State, project_folder: string) {
 
 add_project :: proc(s: ^State, fullpath: string, allocator := context.allocator) {
 	append(&s.projects, strings.clone(fullpath, allocator));
+	mark_folder_access_time(s, fullpath)
 	savefile_dirty = true
+	files_dirty = .Dirty
+	projects_dirty = .Dirty
 }
 
 remove_project :: proc(s: ^State, fullpath: string, allocator := context.allocator) {
@@ -384,8 +388,11 @@ remove_project :: proc(s: ^State, fullpath: string, allocator := context.allocat
 
 remove_project_by_idx :: proc(s: ^State, idx: int, allocator := context.allocator) {
 	project_path := s.projects[idx]
+	mark_folder_access_time(s, project_path)
 	delete(project_path, allocator)
 	ordered_remove(&s.projects, idx)
+	files_dirty = .Dirty
+	projects_dirty = .Dirty
 	savefile_dirty = true
 }
 

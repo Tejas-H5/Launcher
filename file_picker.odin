@@ -59,7 +59,7 @@ render_file_picker :: proc(s: ^State) {
 				name       = s.current_folder,
 				type       = .Folder,
 				is_project = is_project,
-			}, true)
+			}, false)
 
 			im.options().cursor_x += 40
 		}; im.end()
@@ -69,8 +69,7 @@ render_file_picker :: proc(s: ^State) {
 				is_selected := i == selected_entry.idx
 				im.begin_split_y(&m, m + im.line_height()); {
 					ui_update_style(is_selected)
-					render_folder_entry(entry^, false)
-
+					render_folder_entry(entry^, is_selected)
 					render_navigate_into_text_visual_indicator(is_selected=is_selected, is_navigable=entry.type == .Folder)
 				}; im.end()
 			}
@@ -84,7 +83,7 @@ render_file_picker :: proc(s: ^State) {
 	if !handled {
 		folder_to_move_to := ""
 
-		current_selected_entry, _ := slice.get(filtered_folder_entries[:], selected_entry.idx)
+		current_selected_entry, has_current_selected_entry := slice.get(filtered_folder_entries[:], selected_entry.idx)
 
 		if !handled {
 			handled = handle_list_navigation(&selected_entry, -1, len(filtered_folder_entries));
@@ -92,7 +91,9 @@ render_file_picker :: proc(s: ^State) {
 		if !handled {
 			switch {
 			case is_toggle_project_pressed():
-				toggle_project(s, current_selected_entry.fullpath)
+				if has_current_selected_entry {
+					toggle_project(s, current_selected_entry.fullpath)
+				}
 				handled = true
 			case is_navigate_to_list_item_pressed():
 				if current_selected_entry.type == .Folder {
@@ -253,12 +254,23 @@ move_to_folder :: proc(s: ^State, folder: string) {
 	s.current_folder = folder
 
 	s.screen = .Files
-	s.folders_last_accessed_at[folder] = time.now()
+	mark_folder_access_time(s, folder)
 
 	files_dirty = .Dirty
 	// Projects are sorted on when we last accessed the folder via this launcher,
 	// so moving to a folder would actually dirty those too.
 	projects_dirty = .Dirty 
+}
+
+
+move_to_project :: proc(s: ^State, project_path: string) {
+	mark_folder_access_time(s, project_path)
+	parent := parent_dir(project_path)
+	move_to_folder(s, parent)
+}
+
+mark_folder_access_time :: proc(s: ^State, folder: string) {
+	s.folders_last_accessed_at[folder] = time.now()
 }
 
 render_folder_entry :: proc(entry: Folder_Entry, is_current_folder: bool) {
