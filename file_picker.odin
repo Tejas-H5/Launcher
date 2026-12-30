@@ -157,6 +157,7 @@ recompute_folder_entries :: proc(s: ^State) {
 		} else {
 			// Failed - don't bother filtering
 			files_dirty = .Clean
+			clear(&filtered_folder_entries)
 		}
 	}
 	if files_dirty == .FilterDirty {
@@ -176,17 +177,16 @@ recompute_base_folder_entries :: proc(s: ^State) -> bool {
 
 get_base_folder_entries_for_folder :: proc(s: ^State, folder: string, arena: ^Arena) -> ([]Folder_Entry, os.Error) {
 	free_all(arena.alloc)
-	context.allocator = arena.alloc
 
 	folder_entries: []Folder_Entry
 
 	if is_volume_folder(folder) {
-		drives, err := win_get_logical_drives()
+		drives, err := win_get_logical_drives(arena.alloc)
 		if err != 0 {
 			return {}, .Unknown
 		}
 
-		folder_entries = make([]Folder_Entry, len(drives))
+		folder_entries = make([]Folder_Entry, len(drives), arena.alloc)
 		for drive_name, i in drives {
 			folder_entries[i] = Folder_Entry{
 				name     = drive_name,
@@ -200,7 +200,7 @@ get_base_folder_entries_for_folder :: proc(s: ^State, folder: string, arena: ^Ar
 			return {}, err
 		}
 
-		folder_entries = make([]Folder_Entry, len(entries), )
+		folder_entries = make([]Folder_Entry, len(entries), arena.alloc)
 		for entry, i in entries {
 			type := Folder_Entry_Type.File
 			if entry.type == .Directory { type = .Folder }
@@ -249,7 +249,7 @@ recompute_filtered_folder_entries :: proc(filter_str: string) {
 	most_recent_idx := 0
 	if len(filtered_folder_entries) > 0 {
 		for entry, i in filtered_folder_entries {
-			if entry.last_accessed_at._nsec > filtered_folder_entries [most_recent_idx].last_accessed_at._nsec {
+			if entry.last_accessed_at._nsec > filtered_folder_entries[most_recent_idx].last_accessed_at._nsec {
 				most_recent_idx = i
 			}
 		}
@@ -281,6 +281,8 @@ move_to_project :: proc(s: ^State, project_path: string) {
 
 mark_folder_access_time :: proc(s: ^State, folder: string) {
 	s.folders_last_accessed_at[folder] = time.now()
+	files_dirty    = .Dirty
+	projects_dirty = .Dirty
 }
 
 render_folder_entry :: proc(entry: Folder_Entry, is_current_folder: bool) {
@@ -309,5 +311,7 @@ render_folder_entry :: proc(entry: Folder_Entry, is_current_folder: bool) {
 			im.rect_draw_textf("       ")
 		}
 	}
+
+	im.options().cursor_x += small_padding
 }
 

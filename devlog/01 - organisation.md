@@ -98,13 +98,13 @@ We'll cross that bridge when we get to it
 - [x] Preview pane
     - [x] Project toggle to work on the selection, not the current view folder, same with launching terminals and other such commands
     - [x] Launch terminals within any view
-- [ ] Some UI fixup
-    - [ ] Error can't be seen clearly anymore
-    - [ ] [P]roject[Enter] <- this gotta be fixed
-    - [ ] When finding, I can toggle project easily. Need a way to escape finding and maintain selection, 
+- [x] Some UI fixup
+    - [x] Error can't be seen clearly anymore
+    - [x] [P]roject[Enter] <- this gotta be fixed
+    - [x] When finding, I can't toggle project easily. Need a way to escape finding and maintain selection, 
         maybe enter to close the finder and keep my selection.
-    - [ ] Entering a folder to clear finder
-- [ ] Fix the memory corruption issues that occasionally happen when navigating
+    - [x] Entering a folder to clear finder
+- [x] Fix the memory corruption issues that occasionally happen when navigating
 
 # Side missions:
 

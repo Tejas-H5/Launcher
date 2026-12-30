@@ -1,13 +1,13 @@
 package main
 
 import "core:strings"
+import "core:time"
 import "core:slice"
 import "im"
 import rl "vendor:raylib"
 import "im/rect"
 import "core:os"
 import "core:fmt"
-import "core:log"
 
 BACKGROUND :: im.Color{255, 255, 255, 255}
 FOREGROUND :: im.Color{0, 0, 0, 255}
@@ -91,7 +91,8 @@ render_frame :: proc(s: ^State) -> bool {
 	im.options().font_size = 30
 
 	if !handled && is_finding {
-		if is_key_pressed_or_repeated(.BACKSPACE) {
+		switch {
+		case is_key_pressed_or_repeated(.BACKSPACE):
 			if rl.IsKeyDown(.LEFT_CONTROL) {
 				clear(&finding_letters)
 			} else {
@@ -100,24 +101,31 @@ render_frame :: proc(s: ^State) -> bool {
 				}
 			}
 			handled = true
-		} else if rl.IsKeyDown(.LEFT_CONTROL) && is_key_pressed_or_repeated(.W) {
-			if len(finding_letters) > 0 {
-				pop(&finding_letters)
-				handled = true
-			} else {
-				// allow it to close
+		case rl.IsKeyDown(.LEFT_CONTROL) && is_key_pressed_or_repeated(.W):
+			for len(finding_letters) > 0 {
+				rune := pop(&finding_letters)
+				if rune == ' ' {break}
 			}
-		} else if is_close_pressed() {
+			handled = true
+		case is_close_pressed():
 			// NOTE: ctrl+W is also used to close the program, so we're checking it 
 			// after the literal check for Ctrl+W backspace
 			is_finding = false
 			handled = true
-		} else {
+		case is_enter_pressed():
+			folder, ok := get_current_folder(s^)
+			if ok {
+				mark_folder_access_time(s, folder)
+				clear(&finding_letters)
+				is_finding = false
+			}
+			handled = true
+		case:
 			for {
 				char := rl.GetCharPressed()
 				if char == 0 {break}
 
-				log.debugf("Just typed %v", char)
+				fmt.printfln("Just typed %v", char)
 				append(&finding_letters, byte(char))
 
 				handled = true
@@ -125,8 +133,8 @@ render_frame :: proc(s: ^State) -> bool {
 		}
 
 		if handled {
-			files_dirty    = .FilterDirty
-			projects_dirty = .FilterDirty
+			if files_dirty == .Clean { files_dirty    = .FilterDirty }
+			if projects_dirty == .Clean { projects_dirty = .FilterDirty }
 		}
 	}
 
@@ -222,12 +230,6 @@ render_frame :: proc(s: ^State) -> bool {
 				open_terminal_in_folder(s, current_folder)
 			}
 			handled = true
-		case is_close_pressed():
-			if s.screen == .Projects {
-				s.screen = .Files
-				move_to_folder(s, s.current_folder)
-				handled = true
-			}
 		case is_switch_views_pressed():
 			switch_views(s)
 			handled = true
@@ -255,7 +257,7 @@ render_frame :: proc(s: ^State) -> bool {
 
 get_current_folder :: proc(s: State) -> (current_folder: string, has_current_folder: bool) {
 	switch s.screen {
-	case .Projects: current_folder, has_current_folder = slice.get(s.projects[:], selected_project.idx)
+	case .Projects: current_folder, has_current_folder = slice.get(filtered_projects[:], selected_project.idx)
 	case .Files:    
 		current_entry, ok := slice.get(filtered_folder_entries[:], selected_entry.idx)
 		has_current_folder = ok
@@ -356,7 +358,7 @@ update_errorf :: proc(format: string, args: ..any) {
 	}
 	current_error_timer = ERROR_TIME
 
-	log.debugf(format, ..args);
+	fmt.printfln(format, ..args)
 }
 
 open_terminal_in_folder :: proc(s: ^State, folder: string) {
