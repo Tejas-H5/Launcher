@@ -25,14 +25,8 @@ file_picker_arena: Arena
 base_folder_entries: []Folder_Entry
 selected_entry: List_Nav_index
 
-filtered_folder_entries: []^Folder_Entry
+filtered_folder_entries: [dynamic]^Folder_Entry
 files_dirty: DirtyStatus
-
-DirtyStatus :: enum {
-	Clean,
-	FilterDirty,
-	Dirty,
-}
 
 ui_init_file_picker :: proc() {
 	make_arena(&file_picker_arena, 10 * mem.Megabyte)
@@ -111,7 +105,7 @@ render_file_picker :: proc(s: ^State) {
 				toggle_project_here(s)
 				handled = true
 			case is_navigate_to_list_item_pressed():
-				entry, ok := slice.get(filtered_folder_entries, selected_entry.idx)
+				entry, ok := slice.get(filtered_folder_entries[:], selected_entry.idx)
 				if ok {
 					if entry.type == .Folder {
 						folder_to_move_to = entry.fullpath
@@ -162,7 +156,9 @@ is_volume_folder :: proc(folder_name: string) -> bool {
 
 recompute_folder_entries :: proc(s: ^State) {
 	if files_dirty == .Dirty {
-		recompute_base_folder_entries(s)
+		if !recompute_base_folder_entries(s) {
+			files_dirty = .Clean
+		}
 	}
 	if files_dirty == .FilterDirty {
 		recompute_filtered_folder_entries(get_find_str())
@@ -224,27 +220,25 @@ recompute_base_folder_entries :: proc(s: ^State) -> bool {
 recompute_filtered_folder_entries :: proc(filter_str: string) {
 	files_dirty = .Clean
 
-	delete(filtered_folder_entries)
+	clear(&filtered_folder_entries)
 
 	if len(filter_str) == 0 {
-		filtered_folder_entries = make([]^Folder_Entry, len(base_folder_entries))
 		for &entry, i in base_folder_entries {
-			filtered_folder_entries[i] = &entry
+			append(&filtered_folder_entries, &entry)
 		}
 	} else {
-		filtered: [dynamic]^Folder_Entry
 		filter_str_lower := strings.to_lower(filter_str, allocator=context.temp_allocator)
 		for &entry in base_folder_entries {
 			path_lower := strings.to_lower(entry.fullpath, allocator=context.temp_allocator)
 			if !matches_find_filter(path_lower, filter_str_lower) {continue}
-			append(&filtered, &entry)
+			append(&filtered_folder_entries, &entry)
 		}
-		filtered_folder_entries = filtered[:]
 	}
 
 	// NOTE: Now that we can apply different filters, this recency list approach is decent - it automatically allows 
-	// us to select the most recent thing for a specific filter! Rather than mapping every filter search -> the thing focused for that search,
-	// we simply maintain a map of file -> when we last had it selected and pick the most recent
+	// us to select the most recent thing for a specific filter - Rather than mapping every filter search -> the thing focused 
+	// for that search, we simply maintain a map of file -> when we last had it selected and pick the most recent among the 
+	// filtered results
 	most_recent_idx := 0
 	if len(filtered_folder_entries) > 0 {
 		for entry, i in filtered_folder_entries {
@@ -260,8 +254,11 @@ move_to_folder :: proc(s: ^State, folder: string) {
 	s.screen = .Files
 	s.current_folder = folder
 	s.folders_last_accessed_at[folder] = time.now()
+
 	files_dirty = .Dirty
-	projects_dirty = true // Projects are sorted on when we last accessed the folder via this launcher
+	// Projects are sorted on when we last accessed the folder via this launcher,
+	// so moving to a folder would actually dirty those too.
+	projects_dirty = .Dirty 
 }
 
 ui_folder_entry :: proc(entry: Folder_Entry) {

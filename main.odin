@@ -20,7 +20,6 @@ save_count := 0
 handled := false
 
 savefile_dirty: bool
-projects_dirty: bool
 
 get_find_str :: proc() -> string {
 	if !is_finding {
@@ -77,10 +76,6 @@ program_run :: proc(s: ^State) {
 }
 
 render_frame :: proc(s: ^State) -> bool {
-	if is_close_pressed() {
-		return false
-	}
-
 	handled = false
 
 	im.options().color = BACKGROUND
@@ -90,10 +85,7 @@ render_frame :: proc(s: ^State) -> bool {
 	im.options().font_size = 30
 
 	if !handled && is_finding {
-		if is_back_pressed() {
-			is_finding = false
-			handled = true
-		} else if rl.IsKeyPressed(.BACKSPACE) {
+		if is_key_pressed_or_repeated(.BACKSPACE) {
 			if rl.IsKeyDown(.LEFT_CONTROL) {
 				clear(&finding_letters)
 			} else {
@@ -101,6 +93,18 @@ render_frame :: proc(s: ^State) -> bool {
 					pop(&finding_letters)
 				}
 			}
+			handled = true
+		} else if rl.IsKeyDown(.LEFT_CONTROL) && is_key_pressed_or_repeated(.W) {
+			if len(finding_letters) > 0 {
+				pop(&finding_letters)
+				handled = true
+			} else {
+				// allow it to close
+			}
+		} else if is_close_pressed() {
+			// NOTE: ctrl+W is also used to close the program, so we're checking it 
+			// after the literal check for Ctrl+W backspace
+			is_finding = false
 			handled = true
 		} else {
 			for {
@@ -115,12 +119,8 @@ render_frame :: proc(s: ^State) -> bool {
 		}
 
 		if handled {
-			switch s.screen {
-			case .Projects:
-			// TODO: filtered projects
-			case .Files:    
-				files_dirty = .FilterDirty
-			}
+			files_dirty    = .FilterDirty
+			projects_dirty = .FilterDirty
 		}
 	}
 
@@ -156,7 +156,11 @@ render_frame :: proc(s: ^State) -> bool {
 		num_items: int
 		switch s.screen {
 		case .Projects:
-			im.rect_draw_textf("%v projects", len(s.projects))
+			if is_finding {
+				im.rect_draw_textf("%v/%v projects", len(filtered_projects), len(s.projects))
+			} else {
+				im.rect_draw_textf("%v projects", len(s.projects))
+			}
 		case .Files:
 			if is_finding {
 				im.rect_draw_textf("%v/%v folders", len(filtered_folder_entries), len(base_folder_entries))
@@ -179,12 +183,12 @@ render_frame :: proc(s: ^State) -> bool {
 
 	if !handled {
 		switch {
-		case is_back_pressed():
+		case is_close_pressed():
 			if s.screen == .Projects {
 				s.screen = .Files
 				move_to_folder(s, s.current_folder)
+				handled = true
 			}
-			handled = true
 		case is_switch_views_pressed():
 			switch_views(s)
 			handled = true
@@ -194,12 +198,17 @@ render_frame :: proc(s: ^State) -> bool {
 	if !handled {
 		if !is_finding && is_start_finding_pressed() {
 			is_finding = true
-		}
+			handled	= true
+		} 
 	}
 
 	if savefile_dirty {
 		savefile_dirty = false
 		save_state(s)
+	}
+
+	if !handled && is_close_pressed() {
+		return false
 	}
 
 	return true
@@ -266,11 +275,9 @@ is_navigate_to_list_item_pressed :: proc() -> bool {
 }
 
 is_close_pressed :: proc() -> bool {
-	return rl.IsKeyDown(.LEFT_CONTROL) && rl.IsKeyPressed(.W) 
-}
-
-is_back_pressed :: proc() -> bool {
-	return rl.IsKeyPressed(.ESCAPE)
+	if rl.IsKeyDown(.LEFT_CONTROL) && rl.IsKeyPressed(.W) {return true}
+	if rl.IsKeyPressed(.ESCAPE) {return true}
+	return false
 }
 
 move_to_idx_if_present :: proc(s: ^State, folder: string) -> bool {

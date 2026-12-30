@@ -4,6 +4,16 @@ List_Nav_index :: struct {
 	idx: int,
 }
 
+// Common recomputation pattern in lists:
+// dirty           -> compute base list -> filter is dirty
+// filter is dirty -> fitler the list -> clean
+// clean           -> do nothing
+DirtyStatus :: enum {
+	Clean,
+	FilterDirty,
+	Dirty,
+}
+
 handle_list_navigation :: proc (nav: ^List_Nav_index, lo, hi: int) -> (handled: bool) {
 	handled = true
 	switch {
@@ -28,3 +38,4 @@ list_navigation_fix_idx :: proc(nav: ^List_Nav_index, lo, hi: int) {
 	if nav.idx < lo  {nav.idx = lo}
 	if nav.idx >= hi {nav.idx = hi - 1}
 }
+

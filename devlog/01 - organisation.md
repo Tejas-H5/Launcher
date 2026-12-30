@@ -94,7 +94,7 @@ We'll cross that bridge when we get to it
 
 - [x] Volumes
 - [x] Finding for files
-    - [ ] Finding for projects
+    - [x] Finding for projects
 - [ ] Preview pane
     - [ ] Launch terminals within any view
 
@@ -105,6 +105,4 @@ We'll cross that bridge when we get to it
         - For now just hardcoding it. But we could move the split into the framework.
             Eventually I'll have a proper UI tree so I wont bother spending too much time on this
 
-- [ ] Figure out if the projects view should be sorted by recency or not. Maybe not.
-
-
+- [x] Figure out if the projects view should be sorted by recency or not. Maybe not.
