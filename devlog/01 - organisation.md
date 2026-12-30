@@ -95,7 +95,8 @@ We'll cross that bridge when we get to it
 - [x] Volumes
 - [x] Finding for files
     - [x] Finding for projects
-- [ ] Preview pane
+- [x] Preview pane
+    - [ ] Project toggle to work on the selection, not the current view folder, same with launching terminals and other such commands
     - [ ] Launch terminals within any view
 
 # Side missions:
@@ -106,3 +107,5 @@ We'll cross that bridge when we get to it
             Eventually I'll have a proper UI tree so I wont bother spending too much time on this
 
 - [x] Figure out if the projects view should be sorted by recency or not. Maybe not.
+- [ ] Clean up the dirty flags
+- [ ] Figure out a better way to layout rectangles in general

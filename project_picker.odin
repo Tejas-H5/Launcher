@@ -7,7 +7,6 @@ import "im"
 
 selected_project: List_Nav_index
 filtered_projects: [dynamic]string
-projects_dirty: DirtyStatus
 
 render_project_picker :: proc(s: ^State) {
 	line_height := im.line_height()
@@ -38,7 +37,7 @@ render_project_picker :: proc(s: ^State) {
 
 					im.options().cursor_x += 40
 
-					ui_draw_navigate_into_text(is_selected=is_selected, is_navigable=true)
+					render_navigate_into_text_visual_indicator(is_selected=is_selected, is_navigable=true)
 				}; im.end()
 			}
 		} else {

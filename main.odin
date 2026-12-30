@@ -19,6 +19,9 @@ current_error := ""
 save_count := 0
 handled := false
 
+// Lets try not to add any more of these dirty flags.
+files_dirty: DirtyStatus
+projects_dirty: DirtyStatus
 savefile_dirty: bool
 
 get_find_str :: proc() -> string {
@@ -42,7 +45,8 @@ main :: proc() {
 }
 
 program_init :: proc() -> State {
-	ui_init_file_picker()
+	init_file_picker()
+	init_folder_preview()
 
 	state := load_state()
 
@@ -124,62 +128,86 @@ render_frame :: proc(s: ^State) -> bool {
 		}
 	}
 
-	top_bar_height := im.line_height()
-	im.begin_rect({0, 0, im.width(), im.line_height()}); {
-		if is_finding {
-			find_str := get_find_str()
-			im.rect_draw_text("Finding: ")
-			if len(find_str) == 0 {
-				im.rect_draw_textf("Start typing...")
+	im.begin_rect_relative({0, 0, 0.5, 1}); {
+		m := im.options().rect.y0
+		im.begin_rect({
+			im.rect().x0, im.rect().y0,
+			im.rect().x1, im.rect().y1 + im.line_height(),
+		}); {
+			if is_finding {
+				find_str := get_find_str()
+				im.rect_draw_text("Finding: ")
+				if len(find_str) == 0 {
+					im.rect_draw_textf("Start typing...")
+				} else {
+					im.rect_draw_textf("%v", find_str)
+				}
 			} else {
-				im.rect_draw_textf("%v", find_str)
+				switch s.screen {
+				case .Projects:
+					im.rect_draw_text("Projects")
+				case .Files:
+					im.rect_draw_text("Files")
+				}
 			}
-		} else {
+		}; im.end();
+
+		top_bar_height := im.line_height() + im.options().cursor_y
+		status_bar_height := im.line_height()
+		im.begin_rect({
+			im.rect().x0, im.rect().y0 + top_bar_height,
+			im.rect().x1, im.rect().y1 - status_bar_height,
+		}); {
+			switch s.screen {
+			case .Projects: render_project_picker(s)
+			case .Files:    render_file_picker(s)
+			}
+		}; im.end()
+
+		im.begin_rect({
+			im.rect().x0, im.rect().y1 - status_bar_height,
+			im.rect().x1, im.rect().y1,
+		}); {
+			num_items: int
 			switch s.screen {
 			case .Projects:
-				im.rect_draw_text("Projects")
+				if is_finding {
+					im.rect_draw_textf("%v/%v projects", len(filtered_projects), len(s.projects))
+				} else {
+					im.rect_draw_textf("%v projects", len(s.projects))
+				}
 			case .Files:
-				im.rect_draw_text("Files")
+				if is_finding {
+					im.rect_draw_textf("%v/%v folders", len(filtered_folder_entries), len(base_folder_entries))
+				} else {
+					im.rect_draw_textf("%v folders", len(base_folder_entries))
+				}
 			}
-		}
+
+			im.rect_draw_textf(" | %v saves", save_count)
+
+			if current_error != "" {
+				im.rect_draw_textf(" | ")
+
+				im.begin(); {
+					im.options().color = ERROR
+					im.rect_draw_textf("%v", current_error)
+				}; im.end();
+			}
+		}; im.end()
 	}; im.end();
-
-	status_bar_height := im.line_height()
-	im.begin_rect({0, status_bar_height, im.width(), im.height() - top_bar_height}); {
+	im.begin_rect_relative({0.5, 0, 1, 1}); {
+		current_folder: string
 		switch s.screen {
-		case .Projects: render_project_picker(s)
-		case .Files:    render_file_picker(s)
-		}
-	}; im.end()
-
-	im.begin_rect({0, im.height() - status_bar_height, im.width(), im.height()}); {
-		num_items: int
-		switch s.screen {
-		case .Projects:
-			if is_finding {
-				im.rect_draw_textf("%v/%v projects", len(filtered_projects), len(s.projects))
-			} else {
-				im.rect_draw_textf("%v projects", len(s.projects))
-			}
-		case .Files:
-			if is_finding {
-				im.rect_draw_textf("%v/%v folders", len(filtered_folder_entries), len(base_folder_entries))
-			} else {
-				im.rect_draw_textf("%v folders", len(base_folder_entries))
+		case .Projects: current_folder, _ = slice.get(s.projects[:], selected_project.idx)
+		case .Files:    
+			current_entry, ok := slice.get(filtered_folder_entries[:], selected_entry.idx)
+			if ok {
+				current_folder = current_entry.fullpath
 			}
 		}
-
-		im.rect_draw_textf(" | %v saves", save_count)
-
-		if current_error != "" {
-			im.rect_draw_textf(" | ")
-
-			im.begin(); {
-				im.options().color = ERROR
-				im.rect_draw_textf("%v", current_error)
-			}; im.end();
-		}
-	}; im.end()
+		render_folder_preview(s, current_folder);
+	}; im.end();
 
 	if !handled {
 		switch {

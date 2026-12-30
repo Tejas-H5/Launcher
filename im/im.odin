@@ -21,6 +21,7 @@ Renderer :: struct {
 Color :: rl.Color
 Font  :: rl.Font
 Rect  :: rect.Rect
+Vec2  :: [2]f32
 
 // Putting them in a struct should allow us to begin/pop them.
 DrawOptions :: struct {
@@ -149,6 +150,18 @@ begin_rect :: proc(rect: Rect) {
 	options().cursor_y = 0
 }
 
+// NOTE: relative_rect is totally differerent from a normal rect:
+// { x 0-1, y 0-1, width 0-1, height 0-1 } (all are between 0-1, and the last two are also sizes as opposed to x1, y1 like the other rects!!)
+begin_rect_relative :: proc(relative_rect: Rect, padding: f32 = 0) {
+	new_rect := options().rect
+	w := width();
+	h := height()
+	begin_rect({
+		new_rect.x0 + (w * relative_rect.x0 + padding), new_rect.y0 + (h * relative_rect.y0 + padding),
+		new_rect.x0 + (w * relative_rect.x1 + padding), new_rect.y0 + (h * relative_rect.y1 + padding),
+	})
+}
+
 clip_rect :: proc() {
 	o := options()
 	if !o.is_scissor {
@@ -181,6 +194,14 @@ clear_rect :: proc() {
 		c.int(o.rect.x1 - o.rect.x0),
 		c.int(o.rect.y1 - o.rect.y0),
 		o.color
+	)
+}
+
+draw_line :: proc(p0, p1: Vec2, thickness: f32, color: Color) {
+	rl.DrawLine(
+		c.int(p0.x), c.int(p0.y),
+		c.int(p1.x), c.int(p1.y),
+		color,
 	)
 }
 
@@ -265,6 +286,16 @@ begin_split_y :: proc(y0: ^f32, y1: f32) {
 	rect.y1 = y1
 
 	y0^ = y1
+
+	begin_rect(rect);
+}
+
+begin_split_y_bottom :: proc(y0: f32, y1: ^f32) {
+	rect := options().rect
+	rect.y0 = y0
+	rect.y1 = y1^
+
+	y1^ = y0
 
 	begin_rect(rect);
 }

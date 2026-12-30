@@ -2,7 +2,7 @@ package main
 
 import "im"
 
-ui_draw_navigate_into_text :: proc(is_selected, is_navigable: bool) {
+render_navigate_into_text_visual_indicator :: proc(is_selected, is_navigable: bool) {
 	if is_selected && is_navigable {
 		im.rect_draw_textf("[Enter] or [->]")
 	}
