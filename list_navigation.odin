@@ -6,7 +6,6 @@ List_Nav_index :: struct {
 
 handle_list_navigation :: proc (nav: ^List_Nav_index, lo, hi: int) -> (handled: bool) {
 	handled = true
-
 	switch {
 	case is_down_pressed():      nav.idx += 1
 	case is_up_pressed():        nav.idx -= 1
@@ -19,9 +18,13 @@ handle_list_navigation :: proc (nav: ^List_Nav_index, lo, hi: int) -> (handled: 
 	}
 
 	if handled {
-		if nav.idx < lo  {nav.idx = lo}
-		if nav.idx >= hi {nav.idx = hi - 1}
+		list_navigation_fix_idx(nav, lo, hi)
 	}
 
 	return
+}
+
+list_navigation_fix_idx :: proc(nav: ^List_Nav_index, lo, hi: int) {
+	if nav.idx < lo  {nav.idx = lo}
+	if nav.idx >= hi {nav.idx = hi - 1}
 }

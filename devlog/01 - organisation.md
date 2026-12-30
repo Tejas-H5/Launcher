@@ -93,7 +93,8 @@ We'll cross that bridge when we get to it
 # Main Missions: 
 
 - [x] Volumes
-- [ ] Finding
+- [x] Finding for files
+    - [ ] Finding for projects
 - [ ] Preview pane
     - [ ] Launch terminals within any view
 

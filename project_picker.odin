@@ -61,15 +61,13 @@ render_project_picker :: proc(s: ^State) {
 		handled = handle_list_navigation(&selected_project, 0, len(s.projects));
 	}
 	if !handled {
-		handled = true
 		switch {
 		case is_navigate_to_list_item_pressed():
 			project_fullpath, ok := slice.get(s.projects[:], selected_project.idx)
 			if ok {
 				move_to_folder(s, project_fullpath)
 			}
-		case:
-			handled = false
+			handled = true
 		}
 	}
 }

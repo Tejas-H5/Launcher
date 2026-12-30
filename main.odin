@@ -20,8 +20,22 @@ save_count := 0
 handled := false
 
 savefile_dirty: bool
-files_dirty: bool
 projects_dirty: bool
+
+get_find_str :: proc() -> string {
+	if !is_finding {
+		return ""
+	}
+
+	return string(finding_letters[:])
+}
+
+matches_find_filter :: proc(text_lower: string, find_string_lower: string) -> bool {
+	return strings.contains(text_lower, find_string_lower)
+}
+
+finding_letters: [dynamic]byte
+is_finding: bool
 
 main :: proc() {
 	s := program_init()
@@ -55,7 +69,10 @@ program_run :: proc(s: ^State) {
 	defer im.destroy_renderer();
 
 	for im.next_frame() {
-		if !render_frame(s) { break }
+		if !render_frame(s) {
+			break
+		}
+		free_all(context.temp_allocator)
 	}
 }
 
@@ -72,18 +89,63 @@ render_frame :: proc(s: ^State) -> bool {
 	im.options().color = FOREGROUND
 	im.options().font_size = 30
 
-	status_bar_height := im.line_height()
+	if !handled && is_finding {
+		if is_back_pressed() {
+			is_finding = false
+			handled = true
+		} else if rl.IsKeyPressed(.BACKSPACE) {
+			if rl.IsKeyDown(.LEFT_CONTROL) {
+				clear(&finding_letters)
+			} else {
+				if len(finding_letters) > 0 {
+					pop(&finding_letters)
+				}
+			}
+			handled = true
+		} else {
+			for {
+				char := rl.GetCharPressed()
+				if char == 0 {break}
 
-	im.begin_rect({0, 0, im.width(), status_bar_height}); {
-		switch s.screen {
-		case .Projects:
-			im.rect_draw_text("Projects")
-		case .Files:
-			im.rect_draw_text("Files")
+				log.debugf("Just typed %v", char)
+				append(&finding_letters, byte(char))
+
+				handled = true
+			}
+		}
+
+		if handled {
+			switch s.screen {
+			case .Projects:
+			// TODO: filtered projects
+			case .Files:    
+				files_dirty = .FilterDirty
+			}
+		}
+	}
+
+	top_bar_height := im.line_height()
+	im.begin_rect({0, 0, im.width(), im.line_height()}); {
+		if is_finding {
+			find_str := get_find_str()
+			im.rect_draw_text("Finding: ")
+			if len(find_str) == 0 {
+				im.rect_draw_textf("Start typing...")
+			} else {
+				im.rect_draw_textf("%v", find_str)
+			}
+		} else {
+			switch s.screen {
+			case .Projects:
+				im.rect_draw_text("Projects")
+			case .Files:
+				im.rect_draw_text("Files")
+			}
 		}
 	}; im.end();
 
-	im.begin_rect({0, status_bar_height, im.width(), im.height() - status_bar_height}); {
+	status_bar_height := im.line_height()
+	im.begin_rect({0, status_bar_height, im.width(), im.height() - top_bar_height}); {
 		switch s.screen {
 		case .Projects: render_project_picker(s)
 		case .Files:    render_file_picker(s)
@@ -96,7 +158,11 @@ render_frame :: proc(s: ^State) -> bool {
 		case .Projects:
 			im.rect_draw_textf("%v projects", len(s.projects))
 		case .Files:
-			im.rect_draw_textf("%v folders", len(current_folder_entries))
+			if is_finding {
+				im.rect_draw_textf("%v/%v folders", len(filtered_folder_entries), len(base_folder_entries))
+			} else {
+				im.rect_draw_textf("%v folders", len(base_folder_entries))
+			}
 		}
 
 		im.rect_draw_textf(" | %v saves", save_count)
@@ -118,10 +184,16 @@ render_frame :: proc(s: ^State) -> bool {
 				s.screen = .Files
 				move_to_folder(s, s.current_folder)
 			}
+			handled = true
 		case is_switch_views_pressed():
 			switch_views(s)
-		case:
 			handled = true
+		}
+	}
+
+	if !handled {
+		if !is_finding && is_start_finding_pressed() {
+			is_finding = true
 		}
 	}
 
@@ -177,9 +249,17 @@ is_switch_views_pressed :: proc() -> bool {
 	return rl.IsKeyPressed(.TAB);
 }
 
-// It's important we prefix these with ctrl, so that it doesn't clash with finding, which is us just typing things
-is_launch_terminal_pressed :: proc() -> bool { return rl.IsKeyDown(.LEFT_CONTROL) && rl.IsKeyPressed(.T); }
-is_toggle_project_pressed :: proc() -> bool  { return rl.IsKeyDown(.LEFT_CONTROL) && rl.IsKeyPressed(.P); }
+is_launch_terminal_pressed :: proc() -> bool {
+	return rl.IsKeyPressed(.T);
+}
+
+is_toggle_project_pressed :: proc() -> bool  {
+	return rl.IsKeyPressed(.P);
+}
+
+is_start_finding_pressed :: proc() -> bool  {
+	return rl.IsKeyPressed(.F);
+}
 
 is_navigate_to_list_item_pressed :: proc() -> bool {
 	return is_enter_pressed() || is_right_pressed()
@@ -196,7 +276,7 @@ is_back_pressed :: proc() -> bool {
 move_to_idx_if_present :: proc(s: ^State, folder: string) -> bool {
 	moved := false
 
-	for entry, i in current_folder_entries {
+	for entry, i in filtered_folder_entries {
 		if entry.fullpath == folder {
 			selected_entry.idx = i
 			moved = true
