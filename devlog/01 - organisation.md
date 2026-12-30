@@ -96,8 +96,8 @@ We'll cross that bridge when we get to it
 - [x] Finding for files
     - [x] Finding for projects
 - [x] Preview pane
-    - [ ] Project toggle to work on the selection, not the current view folder, same with launching terminals and other such commands
-    - [ ] Launch terminals within any view
+    - [x] Project toggle to work on the selection, not the current view folder, same with launching terminals and other such commands
+    - [x] Launch terminals within any view
 
 # Side missions:
 

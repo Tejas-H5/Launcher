@@ -84,23 +84,19 @@ render_file_picker :: proc(s: ^State) {
 	if !handled {
 		folder_to_move_to := ""
 
+		current_selected_entry, _ := slice.get(filtered_folder_entries[:], selected_entry.idx)
+
 		if !handled {
 			handled = handle_list_navigation(&selected_entry, -1, len(filtered_folder_entries));
 		}
 		if !handled {
 			switch {
-			case is_launch_terminal_pressed():
-				open_terminal_here(s)
-				handled = true
 			case is_toggle_project_pressed():
-				toggle_project_here(s)
+				toggle_project(s, current_selected_entry.fullpath)
 				handled = true
 			case is_navigate_to_list_item_pressed():
-				entry, ok := slice.get(filtered_folder_entries[:], selected_entry.idx)
-				if ok {
-					if entry.type == .Folder {
-						folder_to_move_to = entry.fullpath
-					}
+				if current_selected_entry.type == .Folder {
+					folder_to_move_to = current_selected_entry.fullpath
 				}
 				handled = true
 			case is_left_pressed():
@@ -115,7 +111,7 @@ render_file_picker :: proc(s: ^State) {
 			}
 
 			if folder_to_move_to != s.current_folder {
-				move_to_folder(s, strings.clone(folder_to_move_to))
+				move_to_folder(s, folder_to_move_to)
 				savefile_dirty = true
 			}
 		}
@@ -251,8 +247,12 @@ recompute_filtered_folder_entries :: proc(filter_str: string) {
 }
 
 move_to_folder :: proc(s: ^State, folder: string) {
-	s.screen = .Files
+	// This should also work for move_to_folder(s, s.current_folder)
+	folder := strings.clone(folder)
+	delete(s.current_folder)
 	s.current_folder = folder
+
+	s.screen = .Files
 	s.folders_last_accessed_at[folder] = time.now()
 
 	files_dirty = .Dirty

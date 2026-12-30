@@ -28,7 +28,7 @@ render_folder_preview :: proc(s: ^State, folder: string) {
 	} im.end()
 	im.begin_rect({
 		im.rect().x0, im.rect().y0 + im.line_height(),
-		im.rect().x1, im.rect().y1,
+		im.rect().x1, im.rect().y1 - im.line_height(),
 	}); {
 		im.clip_rect()
 		m := im.rect().y0
@@ -38,6 +38,12 @@ render_folder_preview :: proc(s: ^State, folder: string) {
 			}; im.end()
 		}
 	}; im.end();
+	im.begin_rect({
+		im.rect().x0, im.rect().y1 - im.line_height(),
+		im.rect().x1, im.rect().y1,
+	}); {
+		im.rect_draw_text("[T] to open a terminal here")
+	} im.end()
 }
 
 recompute_folder_preview :: proc(s: ^State) {

@@ -88,6 +88,16 @@ render_frame :: proc(s: ^State) -> bool {
 	im.options().color = FOREGROUND
 	im.options().font_size = 30
 
+	current_folder: string
+	switch s.screen {
+	case .Projects: current_folder, _ = slice.get(s.projects[:], selected_project.idx)
+	case .Files:    
+		current_entry, ok := slice.get(filtered_folder_entries[:], selected_entry.idx)
+		if ok {
+			current_folder = current_entry.fullpath
+		}
+	}
+
 	if !handled && is_finding {
 		if is_key_pressed_or_repeated(.BACKSPACE) {
 			if rl.IsKeyDown(.LEFT_CONTROL) {
@@ -197,20 +207,14 @@ render_frame :: proc(s: ^State) -> bool {
 		}; im.end()
 	}; im.end();
 	im.begin_rect_relative({0.5, 0, 1, 1}); {
-		current_folder: string
-		switch s.screen {
-		case .Projects: current_folder, _ = slice.get(s.projects[:], selected_project.idx)
-		case .Files:    
-			current_entry, ok := slice.get(filtered_folder_entries[:], selected_entry.idx)
-			if ok {
-				current_folder = current_entry.fullpath
-			}
-		}
 		render_folder_preview(s, current_folder);
 	}; im.end();
 
 	if !handled {
 		switch {
+		case is_launch_terminal_pressed():
+			open_terminal_in_folder(s, current_folder)
+			handled = true
 		case is_close_pressed():
 			if s.screen == .Projects {
 				s.screen = .Files
@@ -334,13 +338,14 @@ update_errorf :: proc(format: string, args: ..any) {
 	log.logf(.Error, format, ..args);
 }
 
-open_terminal_here :: proc(s: ^State) {
-	if project_idx(s, s.current_folder) == -1 {
-		add_project(s, s.current_folder)
+open_terminal_in_folder :: proc(s: ^State, folder: string) {
+	// Also add folder as a project if we haven't already
+	if project_idx(s, folder) == -1 {
+		add_project(s, folder)
 	}
 
 	desc := os.Process_Desc{
-		command=[]string{"alacritty", "--working-directory", s.current_folder},
+		command=[]string{"alacritty", "--working-directory", folder},
 	}
 	process, err := os.process_start(desc)
 	if err != nil {
@@ -358,12 +363,12 @@ project_idx :: proc(s: ^State, path: string) -> int {
 	return -1
 }
 
-toggle_project_here :: proc(s: ^State) {
-	idx := project_idx(s, s.current_folder)
+toggle_project :: proc(s: ^State, project_folder: string) {
+	idx := project_idx(s, project_folder)
 	if idx != -1 { 
 		remove_project_by_idx(s, idx)
 	} else {
-		add_project(s, s.current_folder)
+		add_project(s, project_folder)
 	}
 }
 
