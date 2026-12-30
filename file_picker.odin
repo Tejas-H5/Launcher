@@ -23,6 +23,7 @@ Folder_Entry :: struct {
 
 folder_view_arena: Arena
 base_folder_entries: []Folder_Entry
+base_folder_entries_err: os.Error
 selected_entry: List_Nav_index
 filtered_folder_entries: [dynamic]^Folder_Entry
 
@@ -75,7 +76,11 @@ render_file_picker :: proc(s: ^State) {
 			}
 		} else {
 			im.begin_split_y(&m, m + im.line_height()); {
-				im.rect_draw_textf("Empty folder")
+				if len(base_folder_entries) == 0 {
+					im.rect_draw_textf("Empty folder")
+				} else {
+					im.rect_draw_textf("No other folders present")
+				}
 			}; im.end()
 		}
 	}; im.end()
@@ -83,23 +88,26 @@ render_file_picker :: proc(s: ^State) {
 	if !handled {
 		folder_to_move_to := ""
 
-		current_selected_entry, has_current_selected_entry := slice.get(filtered_folder_entries[:], selected_entry.idx)
-
 		if !handled {
 			handled = handle_list_navigation(&selected_entry, -1, len(filtered_folder_entries));
 		}
-		if !handled {
+
+		current_selected_entry, _ := slice.get(filtered_folder_entries[:], selected_entry.idx)
+		if !handled && current_selected_entry != nil {
 			switch {
 			case is_toggle_project_pressed():
-				if has_current_selected_entry {
-					toggle_project(s, current_selected_entry.fullpath)
-				}
+				toggle_project(s, current_selected_entry.fullpath)
 				handled = true
 			case is_navigate_to_list_item_pressed():
 				if current_selected_entry.type == .Folder {
 					folder_to_move_to = current_selected_entry.fullpath
 				}
 				handled = true
+			}
+		}
+
+		if !handled {
+			switch {
 			case is_left_pressed():
 				folder_to_move_to = ".."
 				handled = true
@@ -157,12 +165,16 @@ recompute_folder_entries :: proc(s: ^State) {
 }
 
 recompute_base_folder_entries :: proc(s: ^State) -> bool {
-	entries, ok := get_base_folder_entries_for_folder(s, s.current_folder, &folder_view_arena)
+	entries, err := get_base_folder_entries_for_folder(s, s.current_folder, &folder_view_arena)
+	if err != nil {
+		update_errorf("Error viewing %v: %v", s.current_folder, err)
+	}
 	base_folder_entries = entries
-	return ok
+	base_folder_entries_err = err
+	return err == nil
 }
 
-get_base_folder_entries_for_folder :: proc(s: ^State, folder: string, arena: ^Arena) -> ([]Folder_Entry, bool) {
+get_base_folder_entries_for_folder :: proc(s: ^State, folder: string, arena: ^Arena) -> ([]Folder_Entry, os.Error) {
 	free_all(arena.alloc)
 	context.allocator = arena.alloc
 
@@ -171,8 +183,7 @@ get_base_folder_entries_for_folder :: proc(s: ^State, folder: string, arena: ^Ar
 	if is_volume_folder(folder) {
 		drives, err := win_get_logical_drives()
 		if err != 0 {
-			update_errorf("Failed to get drives. Error: %v", err);
-			return {}, false
+			return {}, .Unknown
 		}
 
 		folder_entries = make([]Folder_Entry, len(drives))
@@ -184,13 +195,12 @@ get_base_folder_entries_for_folder :: proc(s: ^State, folder: string, arena: ^Ar
 			}
 		}
 	} else {
-		entries, err := os.read_all_directory_by_path(folder, context.allocator);
+		entries, err := os.read_all_directory_by_path(folder, arena.alloc);
 		if err != nil {
-			update_errorf("Error enumerating %v: %v", folder, err);
-			return {}, false
+			return {}, err
 		}
 
-		folder_entries = make([]Folder_Entry, len(entries))
+		folder_entries = make([]Folder_Entry, len(entries), )
 		for entry, i in entries {
 			type := Folder_Entry_Type.File
 			if entry.type == .Directory { type = .Folder }
@@ -209,7 +219,7 @@ get_base_folder_entries_for_folder :: proc(s: ^State, folder: string, arena: ^Ar
 		entry.is_project = project_idx(s, entry.fullpath) != -1
 	}
 
-	return folder_entries, true
+	return folder_entries, nil
 }
 
 recompute_filtered_folder_entries :: proc(filter_str: string) {
@@ -248,7 +258,7 @@ recompute_filtered_folder_entries :: proc(filter_str: string) {
 }
 
 move_to_folder :: proc(s: ^State, folder: string) {
-	// This should also work for move_to_folder(s, s.current_folder)
+	// This should also work if `folder` comes from s.current_folder
 	folder := strings.clone(folder)
 	delete(s.current_folder)
 	s.current_folder = folder

@@ -16,6 +16,8 @@ ERROR :: im.Color{255, 0, 0, 255}
 IS_DEBUGGING :: false
 
 current_error := ""
+current_error_timer: f32 = 0
+ERROR_TIME :: 5
 save_count := 0
 handled := false
 
@@ -88,16 +90,6 @@ render_frame :: proc(s: ^State) -> bool {
 	im.options().color = FOREGROUND
 	im.options().font_size = 30
 
-	current_folder: string
-	switch s.screen {
-	case .Projects: current_folder, _ = slice.get(s.projects[:], selected_project.idx)
-	case .Files:    
-		current_entry, ok := slice.get(filtered_folder_entries[:], selected_entry.idx)
-		if ok {
-			current_folder = current_entry.fullpath
-		}
-	}
-
 	if !handled && is_finding {
 		if is_key_pressed_or_repeated(.BACKSPACE) {
 			if rl.IsKeyDown(.LEFT_CONTROL) {
@@ -138,7 +130,12 @@ render_frame :: proc(s: ^State) -> bool {
 		}
 	}
 
-	im.begin_rect_relative({0, 0, 0.5, 1}); {
+	current_folder, has_current_folder := get_current_folder(s^)
+	status_bar_height := im.line_height()
+	h_split : f32 = has_current_folder ? 0.5 : 1
+	im.begin_rect_relative({0, 0, h_split, 1}); {
+		im.options().rect.y1 -= status_bar_height
+
 		m := im.options().rect.y0
 		im.begin_rect({
 			im.rect().x0, im.rect().y0,
@@ -163,21 +160,27 @@ render_frame :: proc(s: ^State) -> bool {
 		}; im.end();
 
 		top_bar_height := im.line_height() + im.options().cursor_y
-		status_bar_height := im.line_height()
 		im.begin_rect({
 			im.rect().x0, im.rect().y0 + top_bar_height,
-			im.rect().x1, im.rect().y1 - status_bar_height,
+			im.rect().x1, im.rect().y1,
 		}); {
 			switch s.screen {
 			case .Projects: render_project_picker(s)
 			case .Files:    render_file_picker(s)
 			}
 		}; im.end()
+	}; im.end();
+	if has_current_folder {
+		im.begin_rect_relative({0.5, 0, 1, 1}); {
+			im.options().rect.y1 -= status_bar_height
+			render_folder_preview(s, current_folder);
+		}; im.end();
+	}
+	im.begin_rect_relative({0, 0, 1, 1}); {
+		im.options().rect.y0 = im.height() - status_bar_height
 
-		im.begin_rect({
-			im.rect().x0, im.rect().y1 - status_bar_height,
-			im.rect().x1, im.rect().y1,
-		}); {
+		// Status bar text
+		{
 			num_items: int
 			switch s.screen {
 			case .Projects:
@@ -197,23 +200,27 @@ render_frame :: proc(s: ^State) -> bool {
 			im.rect_draw_textf(" | %v saves", save_count)
 
 			if current_error != "" {
+				current_error_timer -= rl.GetFrameTime()
+
 				im.rect_draw_textf(" | ")
 
 				im.begin(); {
-					im.options().color = ERROR
+					color := ERROR
+					color.a = u8(255 * f32(current_error_timer / ERROR_TIME))
+					im.options().color = color
 					im.rect_draw_textf("%v", current_error)
 				}; im.end();
 			}
-		}; im.end()
-	}; im.end();
-	im.begin_rect_relative({0.5, 0, 1, 1}); {
-		render_folder_preview(s, current_folder);
+		}
 	}; im.end();
 
 	if !handled {
 		switch {
 		case is_launch_terminal_pressed():
-			open_terminal_in_folder(s, current_folder)
+			current_folder, ok := get_current_folder(s^)
+			if ok {
+				open_terminal_in_folder(s, current_folder)
+			}
 			handled = true
 		case is_close_pressed():
 			if s.screen == .Projects {
@@ -244,6 +251,19 @@ render_frame :: proc(s: ^State) -> bool {
 	}
 
 	return true
+}
+
+get_current_folder :: proc(s: State) -> (current_folder: string, has_current_folder: bool) {
+	switch s.screen {
+	case .Projects: current_folder, has_current_folder = slice.get(s.projects[:], selected_project.idx)
+	case .Files:    
+		current_entry, ok := slice.get(filtered_folder_entries[:], selected_entry.idx)
+		has_current_folder = ok
+		if ok {
+			current_folder = current_entry.fullpath
+		}
+	}
+	return
 }
 
 is_key_pressed_or_repeated :: proc(key: rl.KeyboardKey) -> bool {
@@ -334,8 +354,9 @@ update_errorf :: proc(format: string, args: ..any) {
 	} else {
 		current_error = fmt.aprintf(format, ..args);
 	}
+	current_error_timer = ERROR_TIME
 
-	log.logf(.Error, format, ..args);
+	log.debugf(format, ..args);
 }
 
 open_terminal_in_folder :: proc(s: ^State, folder: string) {

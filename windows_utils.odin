@@ -13,6 +13,7 @@ foreign kernel32 {
 win_get_logical_drives :: proc(allocator := context.allocator) -> ([]string, win32.DWORD) {
     mask := GetLogicalDrives()
     if mask == 0 {
+        // TODO: better error reporting 
         return {}, win32.GetLastError()
     }
 
