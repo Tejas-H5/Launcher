@@ -1,7 +1,5 @@
 package main
 
-import "core:container/avl"
-import "core:os"
 import "core:fmt"
 import win32 "core:sys/windows"
 

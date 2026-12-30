@@ -5,7 +5,7 @@ import "im"
 
 selected_project: List_Nav_index
 
-render_project_picker :: proc(s: ^State, m: ^f32) {
+render_project_picker :: proc(s: ^State) {
 	line_height := im.line_height()
 
 	if projects_dirty {
@@ -26,37 +26,35 @@ render_project_picker :: proc(s: ^State, m: ^f32) {
 		savefile_dirty = true // one frame of delay before fixing the savefile SMH
 	}
 
-	im.begin_split_y(m, im.height() - line_height); {
-		im.clip_rect()
+	im.clip_rect()
 
-		im.begin(); {
-			scroll_point := im.height() / 2
-			scroll_to_item := f32(selected_project.idx) * im.line_height()
-			if scroll_to_item > scroll_point {
-				im.options().rect.y0 = im.options().rect.y0 - scroll_to_item + scroll_point
-			}
+	im.begin(); {
+		scroll_point := im.height() / 2
+		scroll_to_item := f32(selected_project.idx) * im.line_height()
+		if scroll_to_item > scroll_point {
+			im.options().rect.y0 = im.options().rect.y0 - scroll_to_item + scroll_point
+		}
 
-			m := im.rect().y0
-			height := im.line_height()
+		m := im.rect().y0
+		height := im.line_height()
 
-			if len(s.projects) > 0 {
-				for project, i in s.projects {
-					is_selected := i == selected_project.idx
-					im.begin_split_y(&m, m + height); {
-						ui_update_style(is_selected)
-						im.rect_draw_textf("%v", project)
-
-						im.options().cursor_x += 40
-
-						ui_draw_navigate_into_text(is_selected=is_selected, is_navigable=true)
-					}; im.end()
-				}
-			} else {
+		if len(s.projects) > 0 {
+			for project, i in s.projects {
+				is_selected := i == selected_project.idx
 				im.begin_split_y(&m, m + height); {
-					im.rect_draw_textf("Empty folder")
+					ui_update_style(is_selected)
+					im.rect_draw_textf("%v", project)
+
+					im.options().cursor_x += 40
+
+					ui_draw_navigate_into_text(is_selected=is_selected, is_navigable=true)
 				}; im.end()
 			}
-		}; im.end()
+		} else {
+			im.begin_split_y(&m, m + height); {
+				im.rect_draw_textf("Empty folder")
+			}; im.end()
+		}
 	}; im.end()
 
 	if !handled {

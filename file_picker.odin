@@ -29,80 +29,61 @@ ui_init_file_picker :: proc() {
 	make_arena(&file_picker_arena, 10 * mem.Megabyte)
 }
 
-render_file_picker :: proc(s: ^State, m: ^f32) {
+render_file_picker :: proc(s: ^State) {
 	if files_dirty {
 		files_dirty = false
 		recompute_current_folder_entries(s)
 	}
 
-	line_height := im.line_height()
+	im.clip_rect()
 
-	im.begin_split_y(m, im.height() - line_height); {
-		im.clip_rect()
+	im.begin(); {
+		scroll_point := im.height() / 2
+		scroll_to_item := f32(selected_entry.idx) * im.line_height()
+		if scroll_to_item > scroll_point {
+			im.options().rect.y0 = im.options().rect.y0 - scroll_to_item + scroll_point
+		}
 
-		im.begin(); {
-			scroll_point := im.height() / 2
-			scroll_to_item := f32(selected_entry.idx) * im.line_height()
-			if scroll_to_item > scroll_point {
-				im.options().rect.y0 = im.options().rect.y0 - scroll_to_item + scroll_point
-			}
+		m := im.rect().y0
+		height := im.line_height()
 
-			m := im.rect().y0
-			height := im.line_height()
+		im.begin_split_y(&m, m + height); {
+			is_selected := selected_entry.idx == -1
+			is_project  := project_idx(s, s.current_folder) != -1
+			ui_update_style(is_selected)
 
-			im.begin_split_y(&m, m + height); {
-				is_selected := selected_entry.idx == -1
-				is_project  := project_idx(s, s.current_folder) != -1
-				ui_update_style(is_selected)
+			im.rect_draw_textf("[<-]")
+			im.options().cursor_x += 40
 
-				im.rect_draw_textf("[<-]")
-				im.options().cursor_x += 40
+			ui_folder_entry({
+				fullpath   = s.current_folder,
+				name       = s.current_folder,
+				type       = .Folder,
+				is_project = is_project,
+			})
 
-				ui_folder_entry({
-					fullpath   = s.current_folder,
-					name       = s.current_folder,
-					type       = .Folder,
-					is_project = is_project,
-				})
-
-				im.options().cursor_x += 40
-				if is_project {
-					im.rect_draw_textf("[P] To remove from projects")
-				} else {
-					im.rect_draw_textf("[P] To add to projects")
-				}
-			}; im.end()
-
-			if len(current_folder_entries) > 0 {
-				for entry, i in current_folder_entries {
-					is_selected := i == selected_entry.idx
-					im.begin_split_y(&m, m + height); {
-						ui_update_style(is_selected)
-						ui_folder_entry(entry)
-
-						ui_draw_navigate_into_text(is_selected=is_selected, is_navigable=entry.type == .Folder)
-					}; im.end()
-				}
+			im.options().cursor_x += 40
+			if is_project {
+				im.rect_draw_textf("[P] To remove from projects")
 			} else {
-				im.begin_split_y(&m, m + height); {
-					im.rect_draw_textf("Empty folder")
-				}; im.end()
+				im.rect_draw_textf("[P] To add to projects")
 			}
 		}; im.end()
-	}; im.end()
 
-	im.begin_split_y(m, im.height()); {
-		im.rect_draw_textf("%v items", len(current_folder_entries))
+		if len(current_folder_entries) > 0 {
+			for entry, i in current_folder_entries {
+				is_selected := i == selected_entry.idx
+				im.begin_split_y(&m, m + height); {
+					ui_update_style(is_selected)
+					ui_folder_entry(entry)
 
-		im.rect_draw_textf(" | %v saves", save_count)
-
-		if current_error != "" {
-			im.rect_draw_textf(" | ")
-
-			im.begin(); {
-				im.options().color = ERROR
-				im.rect_draw_textf("%v", current_error)
-			}; im.end();
+					ui_draw_navigate_into_text(is_selected=is_selected, is_navigable=entry.type == .Folder)
+				}; im.end()
+			}
+		} else {
+			im.begin_split_y(&m, m + height); {
+				im.rect_draw_textf("Empty folder")
+			}; im.end()
 		}
 	}; im.end()
 

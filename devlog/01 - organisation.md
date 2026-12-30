@@ -18,7 +18,7 @@ and paste it into the two terminals as needed.
 I no longer thing that is good enough due to the large volume of stuff I plan on working on.
 The OS should already have provided a nice way to quickly navigate files and folders, and open things in them, but it doesnt sadly.
 
-## Session 1 (at least, the ones I'm writing about from now on)
+## Change 1 (at least, the ones I'm writing about from now on)
 
 I'm thinking to implement something like this:
 
@@ -31,14 +31,14 @@ from projects screen -> file picker
 
 How hard could it be?
 
-## Session 2
+## Change 2
 
 However. What do we do once we've picked a project? Go back to the file picker? 
 It's as if rather than one view invoking the other, what we really want is two views side by side
 that we can switch between as needed.
 I'll make that instead.
 
-## Session 3
+## Change 3
 
 Took all day actually. If I could focus more, might have done it sooner maybe?
 Anyway. It seems decent. `cbor` broke because I was giving it a pointer and it didn't like that for some reason,
@@ -59,7 +59,7 @@ D:\
 ```
 Ez.
 
-## Session 4
+## Change 4
 
 We still havent implemented the volumes yet, but supposedly we can bind to a `GetLogicalDrives` windows method and call that.
 Also, I want to be able to search views by typing. 
@@ -75,6 +75,35 @@ We could either:
     - update the index
 Second approach seems easier.
 
+## Change 5
+
+Some more thinking - it isn't clear when I press p to toggle project whether we're opening it in the current folder, or the selected folder.
+These are different. 
+Intuitively, as a user, I'd expect it to happen on the selection. 
+That is, unless I am inside my project, in which case I expect it to happen on the project. 
+From a programmer POV I want it to be the current folder, or the selected folder, not both. 
+We can write an alternate view where the 'preview' of a folder is simply the file contents of that folder.
+In a sense, we have a 'folder' viewer that filters out files, and then a preview that shows all folders/files inside a folder.
+If this were the UI, the user intuition would become the selected folder.
+This is quite nice actually - the project view can also preview projects and launch terminals in them, for example.
+The one possibly unintuitive thing is that searching will narrow projects, not files in the preview. 
+We'll cross that bridge when we get to it
+
+
+# Main Missions: 
+
 - [x] Volumes
 - [ ] Finding
+- [ ] Preview pane
+    - [ ] Launch terminals within any view
+
+# Side missions:
+
+- [x] Make the status bar visible on all screens or remove it
+    - [x] `m := im.rect().y0` This is how we do UI layout right now, we should think of a better way
+        - For now just hardcoding it. But we could move the split into the framework.
+            Eventually I'll have a proper UI tree so I wont bother spending too much time on this
+
+- [ ] Figure out if the projects view should be sorted by recency or not. Maybe not.
+
 

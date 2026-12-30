@@ -73,9 +73,8 @@ render_frame :: proc(s: ^State) -> bool {
 	im.options().font_size = 30
 
 	status_bar_height := im.line_height()
-	m := im.rect().y0
 
-	im.begin_split_y(&m, status_bar_height); {
+	im.begin_rect({0, 0, im.width(), status_bar_height}); {
 		switch s.screen {
 		case .Projects:
 			im.rect_draw_text("Projects")
@@ -84,12 +83,33 @@ render_frame :: proc(s: ^State) -> bool {
 		}
 	}; im.end();
 
-	switch s.screen {
-	case .Projects:
-		render_project_picker(s, &m)
-	case .Files:
-		render_file_picker(s, &m)
-	}
+	im.begin_rect({0, status_bar_height, im.width(), im.height() - status_bar_height}); {
+		switch s.screen {
+		case .Projects: render_project_picker(s)
+		case .Files:    render_file_picker(s)
+		}
+	}; im.end()
+
+	im.begin_rect({0, im.height() - status_bar_height, im.width(), im.height()}); {
+		num_items: int
+		switch s.screen {
+		case .Projects:
+			im.rect_draw_textf("%v projects", len(s.projects))
+		case .Files:
+			im.rect_draw_textf("%v folders", len(current_folder_entries))
+		}
+
+		im.rect_draw_textf(" | %v saves", save_count)
+
+		if current_error != "" {
+			im.rect_draw_textf(" | ")
+
+			im.begin(); {
+				im.options().color = ERROR
+				im.rect_draw_textf("%v", current_error)
+			}; im.end();
+		}
+	}; im.end()
 
 	if !handled {
 		switch {
@@ -157,13 +177,9 @@ is_switch_views_pressed :: proc() -> bool {
 	return rl.IsKeyPressed(.TAB);
 }
 
-is_launch_terminal_pressed :: proc() -> bool {
-	return rl.IsKeyPressed(.T);
-}
-
-is_toggle_project_pressed :: proc() -> bool {
-	return rl.IsKeyPressed(.P);
-}
+// It's important we prefix these with ctrl, so that it doesn't clash with finding, which is us just typing things
+is_launch_terminal_pressed :: proc() -> bool { return rl.IsKeyDown(.LEFT_CONTROL) && rl.IsKeyPressed(.T); }
+is_toggle_project_pressed :: proc() -> bool  { return rl.IsKeyDown(.LEFT_CONTROL) && rl.IsKeyPressed(.P); }
 
 is_navigate_to_list_item_pressed :: proc() -> bool {
 	return is_enter_pressed() || is_right_pressed()
@@ -176,7 +192,6 @@ is_close_pressed :: proc() -> bool {
 is_back_pressed :: proc() -> bool {
 	return rl.IsKeyPressed(.ESCAPE)
 }
-
 
 move_to_idx_if_present :: proc(s: ^State, folder: string) -> bool {
 	moved := false
