@@ -18,7 +18,7 @@ and paste it into the two terminals as needed.
 I no longer thing that is good enough due to the large volume of stuff I plan on working on.
 The OS should already have provided a nice way to quickly navigate files and folders, and open things in them, but it doesnt sadly.
 
-## Changes
+## Session 1 (at least, the ones I'm writing about from now on)
 
 I'm thinking to implement something like this:
 
@@ -31,9 +31,50 @@ from projects screen -> file picker
 
 How hard could it be?
 
-## Changes 2
+## Session 2
 
 However. What do we do once we've picked a project? Go back to the file picker? 
 It's as if rather than one view invoking the other, what we really want is two views side by side
 that we can switch between as needed.
 I'll make that instead.
+
+## Session 3
+
+Took all day actually. If I could focus more, might have done it sooner maybe?
+Anyway. It seems decent. `cbor` broke because I was giving it a pointer and it didn't like that for some reason,
+    possibly due to gingerbill's recent update to odin: https://github.com/odin-lang/Odin/pull/8489
+    He also has a youtube video about it, which is where I first heard about it.
+
+Still a couple lifetime issues and memory management issues. 
+Will think about how to fix that and make it more concrete.
+The UI is also appears rigid, but it's actually surprisingly flexible.
+At no point have I thought 'noo the frameworkd doesnt have this thing' yet, but I haven't really aimed that high yet.
+
+We still need a way to move from the D:\ volume to other volumes, for completeness.
+I'm thinking it doesn't need any new UI.
+Just it needs to allow me to select between
+```
+C:\
+D:\
+```
+Ez.
+
+## Session 4
+
+We still havent implemented the volumes yet, but supposedly we can bind to a `GetLogicalDrives` windows method and call that.
+Also, I want to be able to search views by typing. 
+So if I know what I'm after, I should be able to filter down the items by some text. 
+We could either:
+- Track list position by name, and then whenever we want to move, we
+    - get the current index
+    - move the index
+    - set the current item to a name
+- Or, we can keep tracking by index
+    - Before filtering a list, we store which thing we are on
+    - mutate the list
+    - update the index
+Second approach seems easier.
+
+- [x] Volumes
+- [ ] Finding
+

@@ -6,6 +6,7 @@ import "core:strings"
 import "core:time"
 import "core:mem"
 import "im"
+import win "core:sys/windows"
 
 Folder_Entry_Type :: enum {
 	File,
@@ -135,7 +136,7 @@ render_file_picker :: proc(s: ^State, m: ^f32) {
 
 		if folder_to_move_to != "" {
 			if folder_to_move_to == ".." {
-				folder_to_move_to = os.dir(s.current_folder)
+				folder_to_move_to = parent_dir(s.current_folder)
 			}
 
 			if folder_to_move_to != s.current_folder {
@@ -154,32 +155,71 @@ render_file_picker :: proc(s: ^State, m: ^f32) {
 	}
 }
 
-recompute_current_folder_entries :: proc(s: ^State) -> bool {
-	entries, err := os.read_all_directory_by_path(s.current_folder, context.allocator);
-	defer os.file_info_slice_delete(entries, context.allocator)
-	if err != nil {
-		update_errorf("Error enumerating %v: %v", s.current_folder, err);
-		return false
+
+parent_dir :: proc(dir: string) -> string {
+	new_dir := os.dir(dir)
+	if len(new_dir) != len(dir) {
+		return new_dir
 	}
 
-	arena := file_picker_arena.alloc
-	free_all(arena)
-	current_folder_entries = make([]Folder_Entry, len(entries), arena)
-	for entry, i in entries {
-		type := Folder_Entry_Type.File
-		if entry.type == .Directory {
-			type = .Folder
+	return os.Path_Separator_String;
+}
+
+// A virtual '\' folder I've invented that holds all the volumes
+is_volume_folder :: proc(folder_name: string) -> bool {
+	if ODIN_OS == .Windows {
+		return folder_name == os.Path_Separator_String
+	}
+	
+	// NOTE: I am not 100% sure this is how it works but this is my understanding
+	return false
+}
+
+recompute_current_folder_entries :: proc(s: ^State) -> bool {
+	free_all(file_picker_arena.alloc)
+	context.allocator = file_picker_arena.alloc
+
+	if is_volume_folder(s.current_folder) {
+		drives, err := win_get_logical_drives()
+		if err != 0 {
+			update_errorf("Failed to get drives. Error: %v", err);
+			return false
 		}
 
-		fullpath := strings.clone(entry.fullpath, allocator=arena)
-		is_project := project_idx(s, fullpath) != -1
-		current_folder_entries[i] = Folder_Entry{
-			name     = strings.clone(entry.name, allocator=arena),
-			fullpath = fullpath,
-			type     = type,
-			last_accessed_at = s.folders_last_accessed_at[entry.fullpath],
-			is_project = is_project,
+		current_folder_entries = make([]Folder_Entry, len(drives))
+		for drive_name, i in drives {
+			drive_name_cloned := strings.clone(drive_name)
+			current_folder_entries[i] = Folder_Entry{
+				name     = drive_name_cloned,
+				fullpath = drive_name_cloned,
+				type     = Folder_Entry_Type.Folder,
+			}
 		}
+	} else {
+		entries, err := os.read_all_directory_by_path(s.current_folder, context.allocator);
+		if err != nil {
+			update_errorf("Error enumerating %v: %v", s.current_folder, err);
+			return false
+		}
+
+		current_folder_entries = make([]Folder_Entry, len(entries))
+		for entry, i in entries {
+			type := Folder_Entry_Type.File
+			fullpath := strings.clone(entry.fullpath)
+			if entry.type == .Directory { type = .Folder }
+			current_folder_entries[i] = Folder_Entry{
+				name     = strings.clone(entry.name),
+				fullpath = fullpath,
+				type     = type,
+			}
+		}
+	}
+
+	// Compute some things
+	for &entry in current_folder_entries {
+		entry.last_accessed_at = s.folders_last_accessed_at[entry.fullpath]
+		// NOTE: It is OK to add the 'C:\' drive as a project, for example. Why not!
+		entry.is_project = project_idx(s, entry.fullpath) != -1
 	}
 
 	// The access recency mainly helped us sort by how recently we accessed a folder.
