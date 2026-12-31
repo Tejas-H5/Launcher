@@ -5,6 +5,7 @@ import "core:slice"
 import "core:strings"
 import "core:time"
 import "core:mem"
+import "core:fmt"
 import "im"
 import win "core:sys/windows"
 
@@ -267,8 +268,7 @@ move_to_folder :: proc(s: ^State, folder: string) {
 	mark_folder_access_time(s, folder)
 
 	files_dirty = .Dirty
-	// Projects are sorted on when we last accessed the folder via this launcher,
-	// so moving to a folder would actually dirty those too.
+	// The project view relies on the access dates too
 	projects_dirty = .Dirty 
 }
 
@@ -280,9 +280,10 @@ move_to_project :: proc(s: ^State, project_path: string) {
 }
 
 mark_folder_access_time :: proc(s: ^State, folder: string) {
-	s.folders_last_accessed_at[folder] = time.now()
+	s.folders_last_accessed_at[strings.clone(folder)] = time.now()
 	files_dirty    = .Dirty
 	projects_dirty = .Dirty
+	fmt.println("moved to folder: ", folder, s.folders_last_accessed_at[folder])
 }
 
 render_folder_entry :: proc(entry: Folder_Entry, is_current_folder: bool) {
@@ -297,6 +298,17 @@ render_folder_entry :: proc(entry: Folder_Entry, is_current_folder: bool) {
 	small_padding := im.line_height() * 1.3
 
 	im.options().cursor_x += small_padding
+
+	if IS_DEBUGGING {
+		// It's not super useful at other times
+		if entry.last_accessed_at != {} {
+			y, month, d := time.date(entry.last_accessed_at)
+			h, m, s := time.clock(entry.last_accessed_at)
+			im.rect_draw_textf("%04d-%02d-%02d %02d:%02d", y, month, d, h, m);
+		}
+
+		im.options().cursor_x += small_padding
+	}
 
 	if is_current_folder {
 		if entry.is_project {
