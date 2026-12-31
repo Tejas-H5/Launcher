@@ -1,7 +1,6 @@
 package main
 
 import "core:strings"
-import "core:time"
 import "core:slice"
 import "im"
 import rl "vendor:raylib"
