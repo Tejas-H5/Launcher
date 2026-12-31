@@ -280,10 +280,15 @@ move_to_project :: proc(s: ^State, project_path: string) {
 }
 
 mark_folder_access_time :: proc(s: ^State, folder: string) {
-	s.folders_last_accessed_at[strings.clone(folder)] = time.now()
+	if folder in s.folders_last_accessed_at {
+		s.folders_last_accessed_at[folder] = time.now()
+	} else {
+		s.folders_last_accessed_at[strings.clone(folder)] = time.now()
+		fmt.println("New folder access time being tracked: ", folder, s.folders_last_accessed_at[folder])
+	}
+
 	files_dirty    = .Dirty
 	projects_dirty = .Dirty
-	fmt.println("moved to folder: ", folder, s.folders_last_accessed_at[folder])
 }
 
 render_folder_entry :: proc(entry: Folder_Entry, is_current_folder: bool) {
